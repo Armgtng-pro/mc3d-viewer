@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MC 26.4.1 — 3D Asset Renderer</title>
+  <title>MC 3D Studio — Minecraft 26.4.1 Asset Renderer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -16,95 +19,131 @@
 </head>
 <body>
   <div class="app">
-    <!-- Left Sidebar: Asset Browser -->
+    <!-- Left Rail: Asset Browser -->
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-cube" aria-hidden="true"></div>
-        <div>
-          <h1>MC 3D Viewer</h1>
-          <span class="badge" id="versionBadge">26.4.1</span>
+        <div class="brand-text">
+          <h1>MC 3D Studio</h1>
+          <div class="brand-sub">
+            <span class="badge" id="versionBadge">26.4.1</span>
+            <span class="brand-tag">Zero-VM</span>
+          </div>
         </div>
       </div>
 
       <div class="search-wrap">
-        <input id="searchInput" type="search" placeholder="Cari block, item, model..." autocomplete="off" />
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Cari block, item, model…" autocomplete="off" />
         <span class="count-pill" id="resultCount">0</span>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="blockstate">States</button>
-        <button class="tab" data-tab="block">Blocks</button>
-        <button class="tab" data-tab="item">Items</button>
-        <button class="tab" data-tab="itemModel">Models</button>
+      <div class="tabs-wrap">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="blockstate">States</button>
+          <button class="tab" data-tab="block">Blocks</button>
+          <button class="tab" data-tab="item">Items</button>
+          <button class="tab" data-tab="itemModel">Models</button>
+        </div>
       </div>
 
-      <div class="featured-row" id="featuredRow" title="Pilihan cepat"></div>
+      <div class="featured-wrap">
+        <span class="mini-label">Pilihan Cepat</span>
+        <div class="featured-row" id="featuredRow"></div>
+      </div>
 
       <div class="asset-list" id="assetList">
-        <div class="list-loading">Memuat daftar aset…</div>
+        <div class="list-loading">Memuat katalog aset…</div>
       </div>
     </aside>
 
-    <!-- Center: 3D Viewport -->
+    <!-- Center: 3D Studio Stage -->
     <main class="viewport-wrap">
       <header class="topbar">
         <div class="current-info">
           <h2 id="currentTitle">Memuat…</h2>
           <code id="currentId">—</code>
         </div>
-        <div class="toolbar">
-          <button class="btn" id="btnItemDrop" title="Mode animasi item drop (melayang + berputar + bayangan)">Item Drop</button>
-          <button class="btn" id="btnEnchant" title="Efek kilau Enchantment (glint) ala Minecraft">Enchant</button>
-          <button class="btn" id="btnAutoRotate" title="Putar kamera otomatis">Auto Rotate</button>
-          <button class="btn" id="btnGrid" title="Tampilkan grid lantai">Grid</button>
-          <button class="btn" id="btnWireframe" title="Mode wireframe">Wireframe</button>
-          <select class="select" id="camPresetSelect" title="Preset sudut kamera">
-            <option value="">Kamera…</option>
-            <option value="iso">Iso 45°</option>
-            <option value="front45">45° Depan</option>
-            <option value="top90">90° Atas</option>
-            <option value="front">Depan (0°)</option>
-            <option value="side90">Samping (90°)</option>
-            <option value="back">Belakang (180°)</option>
-            <option value="bottom90">-90° Bawah</option>
-          </select>
-          <select class="select" id="backdropSelect" title="Latar belakang">
-            <option value="dark">Gelap</option>
-            <option value="studio">Studio</option>
-            <option value="sky">Langit MC</option>
-            <option value="light">Terang</option>
-            <option value="chroma">Chroma Hijau</option>
-            <option value="transparent">Transparan</option>
-            <option value="custom">Kustom…</option>
-          </select>
-          <input type="color" class="color-picker" id="bgColorPicker" value="#0b0e13" title="Pilih warna background" />
-          <button class="btn" id="btnResetCam" title="Reset kamera (R)">Reset</button>
-          <button class="btn btn-primary" id="btnScreenshot" title="Unduh PNG transparan">PNG</button>
-          <select class="select" id="exportDurationSelect" title="Durasi loop 360° untuk export MP4/GIF">
+
+        <div class="export-group">
+          <select class="select select-compact" id="exportDurationSelect" title="Durasi loop 360° untuk export MP4/GIF">
             <option value="3">3s</option>
             <option value="6" selected>6s (MC)</option>
-            <option value="10">10s (Lambat)</option>
+            <option value="10">10s</option>
           </select>
-          <button class="btn" id="btnExportMp4" title="Unduh video MP4 @ 60fps H.264 (seamless loop)">MP4 60fps</button>
-          <button class="btn" id="btnExportGif" title="Unduh animasi GIF @ 60fps (seamless loop)">GIF 60fps</button>
-          <button class="btn" id="btnToggleInspector" title="Tampilkan/sembunyikan inspector">Inspector</button>
+          <button class="btn" id="btnScreenshot" title="Unduh PNG transparan">PNG</button>
+          <button class="btn" id="btnExportGif" title="Unduh animasi GIF (seamless loop)">GIF</button>
+          <button class="btn btn-primary" id="btnExportMp4" title="Unduh video MP4 @ 60fps H.264 (seamless loop)">
+            <span class="dot-live" aria-hidden="true"></span>MP4 60fps
+          </button>
+          <div class="v-divider"></div>
+          <button class="btn btn-icon" id="btnToggleInspector" title="Tampilkan/sembunyikan inspector">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="15" y1="4" x2="15" y2="20" />
+            </svg>
+          </button>
         </div>
       </header>
 
       <div class="canvas-stage" id="canvasStage">
         <canvas id="mcCanvas"></canvas>
+
         <div class="loading-overlay" id="loadingOverlay">
           <div class="spinner"></div>
           <span id="loadingText">Merender model…</span>
         </div>
+
         <div class="status-toast" id="statusToast" hidden></div>
+
+        <!-- Floating Studio Control Dock -->
+        <div class="floating-dock" role="toolbar" aria-label="Kontrol 3D viewport">
+          <div class="dock-group">
+            <button class="dock-btn" id="btnItemDrop" title="Mode animasi item drop (melayang + berputar + bayangan)">Item Drop</button>
+            <button class="dock-btn dock-btn-enchant" id="btnEnchant" title="Efek kilau Enchantment (glint) ala Minecraft">Enchant</button>
+            <button class="dock-btn" id="btnAutoRotate" title="Putar kamera otomatis (Space)">Orbit</button>
+          </div>
+          <div class="dock-sep"></div>
+          <div class="dock-group">
+            <button class="dock-btn" id="btnGrid" title="Tampilkan grid lantai">Grid</button>
+            <button class="dock-btn" id="btnWireframe" title="Mode wireframe">Wire</button>
+          </div>
+          <div class="dock-sep"></div>
+          <div class="dock-group">
+            <select class="dock-select" id="camPresetSelect" title="Preset sudut kamera">
+              <option value="">Kamera…</option>
+              <option value="iso">Iso 45°</option>
+              <option value="front45">45° Depan</option>
+              <option value="top90">90° Atas</option>
+              <option value="front">Depan (0°)</option>
+              <option value="side90">Samping (90°)</option>
+              <option value="back">Belakang (180°)</option>
+              <option value="bottom90">-90° Bawah</option>
+            </select>
+            <select class="dock-select" id="backdropSelect" title="Latar belakang">
+              <option value="dark">Gelap</option>
+              <option value="studio">Studio</option>
+              <option value="sky">Langit MC</option>
+              <option value="light">Terang</option>
+              <option value="chroma">Chroma</option>
+              <option value="transparent">Transparan</option>
+              <option value="custom">Kustom…</option>
+            </select>
+            <input type="color" class="color-picker" id="bgColorPicker" value="#0b0e13" title="Pilih warna background" />
+            <button class="dock-btn" id="btnResetCam" title="Reset kamera (R)">Reset</button>
+          </div>
+        </div>
+
         <div class="viewport-hint">
-          Drag: putar · Scroll: zoom · Right-drag: geser · <code>R</code>: reset · <code>Space</code>: auto-rotate
+          Drag putar · Scroll zoom · Right-drag geser · <code>R</code> reset · <code>Space</code> orbit
         </div>
       </div>
     </main>
 
-    <!-- Right Panel: Inspector -->
+    <!-- Right Rail: Inspector -->
     <aside class="inspector" id="inspector">
       <div class="inspector-section">
         <h3>Statistik Model</h3>
