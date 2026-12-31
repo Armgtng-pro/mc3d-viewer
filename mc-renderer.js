@@ -435,10 +435,8 @@ export class MinecraftModelLoader {
           const isTranslucent = TRANSLUCENT_HINTS.test(texId);
           const shade = el.shade === false ? 1.0 : (FACE_SHADE[faceName] ?? 0.9);
 
-          const mat = new THREE.MeshStandardMaterial({
+          const mat = new THREE.MeshBasicMaterial({
             map: texInfo.tex,
-            roughness: isTranslucent ? 0.35 : 0.92,
-            metalness: 0.0,
             alphaTest: isTranslucent ? 0.01 : 0.1,
             transparent: isTranslucent,
             opacity: isTranslucent ? 0.88 : 1.0,
@@ -599,10 +597,8 @@ export class MinecraftModelLoader {
     geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geom.setIndex(indices);
 
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshBasicMaterial({
       vertexColors: true,
-      roughness: 0.7,
-      metalness: 0.05,
       wireframe,
     });
 
