@@ -11,3 +11,9 @@ Web renderer 3D statis untuk semua aset Minecraft **26.4.1** — **0% beban serv
 - Preset kamera (`Iso 45°`, `45° Depan`, `90° Atas`, dll.)
 - Custom background + warna bebas + chroma hijau + transparan
 - Export **PNG transparan**, **MP4 60fps** (WebCodecs + `mp4-muxer`), dan **GIF** (`gifenc`)
+
+## Live Demo
+https://armgtng-pro.github.io/mc3d-viewer/
+
+## Credits
+Built with Antigravity.
