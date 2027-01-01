@@ -1072,29 +1072,142 @@ export const ENTITY_DEFS = [
     id: 'ender_dragon', name: 'Ender Dragon', category: 'Boss', texture: 'enderdragon/dragon.png', texW: 256, texH: 256, animated: true,
     build: (mat) => {
       const root = new THREE.Group();
-      root.add(createMcBox(24, 24, 64, 0, 0, 256, 256, mat, { oy: 12 }));
-      const head = makePivot(0, 14, 40);
-      head.add(createMcBox(16, 16, 16, 112, 30, 256, 256, mat));
-      const wingL = makePivot(12, 20, 16);
-      wingL.add(createMcBox(56, 4, 8, 112, 88, 256, 256, mat, { ox: 28 }));
-      wingL.add(createMcBox(56, 0.5, 48, 0, 88, 256, 256, mat, { ox: 28, oz: -24 }));
-      const wingR = makePivot(-12, 20, 16);
-      wingR.add(createMcBox(56, 4, 8, 112, 88, 256, 256, mat, { ox: -28, mirror: true }));
-      wingR.add(createMcBox(56, 0.5, 48, 0, 88, 256, 256, mat, { ox: -28, oz: -24, mirror: true }));
-      const tail = makePivot(0, 12, -32);
-      tail.add(createMcBox(10, 10, 44, 192, 104, 256, 256, mat, { oz: -22 }));
-      root.add(head, wingL, wingR, tail);
-      root.position.y = -0.15;
+
+      // Core Body (24 x 24 x 64) + 3 dorsal scales
+      const body = new THREE.Group();
+      body.add(createMcBox(24, 24, 64, 0, 0, 256, 256, mat, { oy: 12 }));
+      for (const z of [-18, 0, 18]) {
+        body.add(createMcBox(2, 6, 12, 48, 0, 256, 256, mat, { oy: 27, oz: z }));
+      }
+      root.add(body);
+
+      // 5-segment Neck curving slightly forward
+      const neckSegs = [];
+      let neckParent = root;
+      for (let i = 0; i < 5; i++) {
+        const seg = makePivot(0, i === 0 ? 12 : 0, i === 0 ? 32 : 9);
+        seg.add(createMcBox(10, 10, 10, 192, 104, 256, 256, mat, { oz: 4.5 }));
+        seg.add(createMcBox(2, 4, 6, 48, 0, 256, 256, mat, { oy: 7, oz: 4.5 }));
+        neckParent.add(seg);
+        neckSegs.push(seg);
+        neckParent = seg;
+      }
+
+      // Detailed Head: skull + upper snout + animated jaw + 2 horns + 2 nostrils
+      const head = makePivot(0, 0, 12);
+      head.add(createMcBox(16, 16, 16, 112, 30, 256, 256, mat, { oz: 4 }));
+      // Horns
+      head.add(createMcBox(2, 4, 6, 0, 0, 256, 256, mat, { ox: 4, oy: 10, oz: 1 }));
+      head.add(createMcBox(2, 4, 6, 0, 0, 256, 256, mat, { ox: -4, oy: 10, oz: 1 }));
+      // Upper snout
+      head.add(createMcBox(12, 5, 16, 176, 44, 256, 256, mat, { oy: -1.5, oz: 19 }));
+      // Nostrils
+      head.add(createMcBox(2, 2, 4, 112, 0, 256, 256, mat, { ox: 4, oy: 1.5, oz: 24 }));
+      head.add(createMcBox(2, 2, 4, 112, 0, 256, 256, mat, { ox: -4, oy: 1.5, oz: 24 }));
+      // Lower hinged jaw
+      const jaw = makePivot(0, -4, 11);
+      jaw.add(createMcBox(12, 4, 16, 176, 65, 256, 256, mat, { oy: -2, oz: 8 }));
+      head.add(jaw);
+      neckParent.add(head);
+
+      // Solid wing membrane helper (pure flat triangle-quad with solid charcoal UV from dragon.png)
+      const makeMembrane = (w, h, mirror = false) => {
+        const g = new THREE.PlaneGeometry(w / 16, h / 16);
+        g.rotateX(-Math.PI / 2);
+        // Solid dark membrane patch from dragon.png (x: 16..56, y: 156..196)
+        const u0 = 16 / 256, u1 = 56 / 256;
+        const v1 = 1 - 156 / 256, v0 = 1 - 196 / 256;
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(
+          mirror ? [u1, v1, u0, v1, u1, v0, u0, v0] : [u0, v1, u1, v1, u0, v0, u1, v0]
+        ), 2));
+        return new THREE.Mesh(g, mat);
+      };
+
+      // 2-Joint Articulated Wings (inner arm + outer wingtip)
+      const makeWing = (side) => {
+        const inner = makePivot(side * 12, 19, 18);
+        inner.add(createMcBox(56, 8, 8, 112, 88, 256, 256, mat, { ox: side * 28, mirror: side < 0 }));
+        const innerMem = makeMembrane(56, 54, side < 0);
+        innerMem.position.set((side * 28) / 16, 0, -28 / 16);
+        inner.add(innerMem);
+
+        const tip = makePivot(side * 56, 0, 0);
+        tip.add(createMcBox(56, 4, 4, 112, 136, 256, 256, mat, { ox: side * 28, mirror: side < 0 }));
+        const tipMem = makeMembrane(56, 52, side < 0);
+        tipMem.position.set((side * 28) / 16, 0, -26 / 16);
+        tip.add(tipMem);
+
+        inner.add(tip);
+        return { inner, tip };
+      };
+      const wingL = makeWing(1);
+      const wingR = makeWing(-1);
+      root.add(wingL.inner, wingR.inner);
+
+      // 12-segment tapering Tail curving back
+      const tailSegs = [];
+      let tailParent = root;
+      for (let i = 0; i < 12; i++) {
+        const seg = makePivot(0, i === 0 ? 12 : 0, i === 0 ? -32 : -9);
+        seg.add(createMcBox(10, 10, 10, 192, 104, 256, 256, mat, { oz: -4.5 }));
+        seg.add(createMcBox(2, 4, 6, 48, 0, 256, 256, mat, { oy: 7, oz: -4.5 }));
+        tailParent.add(seg);
+        tailSegs.push(seg);
+        tailParent = seg;
+      }
+
+      // 4 real Dragon Legs (thigh + shin + foot)
+      const makeLeg = (x, z, hind) => {
+        const thigh = makePivot(x, 6, z);
+        const tw = hind ? 16 : 8, th = hind ? 16 : 24, td = hind ? 16 : 8;
+        thigh.add(createMcBox(tw, th, td, 0, 0, 256, 256, mat, { oy: -th / 2 }));
+        const shin = makePivot(0, -th + 2, 0);
+        shin.add(createMcBox(hind ? 12 : 6, 28, hind ? 12 : 6, 196, 0, 256, 256, mat, { oy: -14 }));
+        const foot = makePivot(0, -26, 4);
+        foot.add(createMcBox(hind ? 16 : 8, 4, hind ? 20 : 12, 112, 0, 256, 256, mat, { oz: 4 }));
+        shin.add(foot);
+        thigh.add(shin);
+        thigh.rotation.x = 0.55;
+        shin.rotation.x = 0.55;
+        foot.rotation.x = -0.35;
+        root.add(thigh);
+        return thigh;
+      };
+      const legs = [
+        makeLeg(13, 18, false),
+        makeLeg(-13, 18, false),
+        makeLeg(16, -20, true),
+        makeLeg(-16, -20, true),
+      ];
+
+      root.position.y = -0.12;
+      const pose = (p, t) => {
+        const phase = t * 2.6;
+        const flap = Math.sin(phase) * 0.48;
+        p.wingL.inner.rotation.z = flap;
+        p.wingL.tip.rotation.z = Math.sin(phase - 0.65) * 0.55 - 0.15;
+        p.wingR.inner.rotation.z = -flap;
+        p.wingR.tip.rotation.z = -Math.sin(phase - 0.65) * 0.55 + 0.15;
+        p.jaw.rotation.x = 0.08 + Math.max(0, Math.sin(phase * 0.6)) * 0.28;
+        p.neckSegs.forEach((s, i) => {
+          s.rotation.x = Math.sin(phase - i * 0.3) * 0.06;
+          s.rotation.y = Math.sin(phase * 0.5 - i * 0.25) * 0.06;
+        });
+        p.tailSegs.forEach((s, i) => {
+          s.rotation.y = Math.sin(phase - i * 0.32) * 0.09;
+          s.rotation.x = Math.cos(phase - i * 0.25) * 0.04;
+        });
+        p.legs.forEach((l, i) => {
+          l.rotation.x = 0.55 + Math.sin(phase + i * 0.3) * 0.08;
+        });
+        p.root.position.y = -0.12 + Math.sin(phase) * 0.09;
+      };
+      pose({ root, wingL, wingR, jaw, neckSegs, tailSegs, legs }, 0);
       return {
-        root, parts: { root, wingL, wingR, tail, head }, scale: 0.24,
-        animate: (p, t) => {
-          const flap = Math.sin(t * 2.8) * 0.45;
-          p.wingL.rotation.z = flap;
-          p.wingR.rotation.z = -flap;
-          p.tail.rotation.y = Math.sin(t * 2.8) * 0.22;
-          p.head.rotation.x = Math.sin(t * 2.8) * 0.1;
-          p.root.position.y = -0.15 + Math.sin(t * 2.8) * 0.08;
-        },
+        root,
+        parts: { root, wingL, wingR, jaw, neckSegs, tailSegs, legs },
+        scale: 0.12,
+        animate: pose,
       };
     },
   },
