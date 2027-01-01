@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GIFEncoder, quantize, applyPalette } from 'https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm';
 import { Muxer, ArrayBufferTarget } from 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm';
 import { MinecraftModelLoader, normalizeId } from './mc-renderer.js';
+import { ENTITY_DEFS, buildEntityModel } from './entities.js';
 
 const ASSET_BASE = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/26.4.1/assets/minecraft';
 
@@ -31,6 +32,10 @@ const FEATURED = [
   { kind: 'item', id: 'elytra', label: 'Elytra' },
   { kind: 'item', id: 'golden_apple', label: 'G-Apple' },
   { kind: 'item', id: 'netherite_pickaxe', label: 'Pickaxe' },
+  { kind: 'entity', id: 'bee', label: 'Bee' },
+  { kind: 'entity', id: 'allay', label: 'Allay' },
+  { kind: 'entity', id: 'silverfish', label: 'Silverfish' },
+  { kind: 'entity', id: 'creeper', label: 'Creeper' },
 ];
 
 const BACKDROPS = {
@@ -61,6 +66,9 @@ let currentTintedMaterials = [];
 let currentVariants = [];
 let activeBiome = BIOMES[1];
 let itemDropMode = true;
+let mobAnimEnabled = true;
+let mobAnimTime = 0;
+let currentEntityAnimate = null;
 let enchantMode = false;
 let transparentBg = false;
 let dropElapsed = 0;
@@ -289,6 +297,10 @@ function animate() {
     glintTime += dt;
     glintUniforms.uTime.value = glintTime;
   }
+  if (currentEntityAnimate && mobAnimEnabled) {
+    mobAnimTime += dt;
+    currentEntityAnimate(mobAnimTime);
+  }
   if (itemDropMode) applyItemDropPose(dt);
   controls.update();
   renderer.render(scene, camera);
@@ -360,6 +372,9 @@ function applyWireframe() {
 }
 
 function getTabItems(tab) {
+  if (tab === 'entity') {
+    return ENTITY_DEFS.map((e) => ({ id: e.id, name: e.name, kind: 'entity' }));
+  }
   if (!catalog) return [];
   if (tab === 'blockstate') return catalog.blockstates;
   if (tab === 'block') return catalog.blockModels;
@@ -453,6 +468,7 @@ async function renderModelRef(modelRef, variantOpt = {}) {
     }
     currentModelGroup = result.group;
     currentTintedMaterials = result.tintedMaterials;
+    currentEntityAnimate = null;
     scene.add(currentModelGroup);
     if (enchantMode) rebuildEnchantOverlay();
     applyItemDropPose(0);
@@ -504,6 +520,31 @@ async function selectAsset(entry) {
       await renderModelRef(modelRef);
     } else if (entry.kind === 'itemModel') {
       await renderModelRef(`minecraft:item/${entry.id}`);
+    } else if (entry.kind === 'entity') {
+      const mySeq = ++loadSeq;
+      setLoading(true, `Merender mob ${entry.name}…`);
+      try {
+        const result = await buildEntityModel(entry.id);
+        if (mySeq !== loadSeq) {
+          disposeGroup(result.group);
+          return;
+        }
+        if (currentModelGroup) {
+          scene.remove(currentModelGroup);
+          disposeGroup(currentModelGroup);
+        }
+        currentModelGroup = result.group;
+        currentTintedMaterials = [];
+        currentEntityAnimate = result.animate;
+        mobAnimTime = 0;
+        scene.add(currentModelGroup);
+        if (enchantMode) rebuildEnchantOverlay();
+        if (mobAnimEnabled && currentEntityAnimate) currentEntityAnimate(0);
+        applyItemDropPose(0);
+        renderInspector(result);
+      } finally {
+        if (mySeq === loadSeq) setLoading(false);
+      }
     }
   } catch (err) {
     showToast(`Tidak bisa memuat "${entry.id}": ${err.message}`);
@@ -531,6 +572,9 @@ function stepExportFrame(i, totalFrames, fps) {
     currentModelGroup.rotation.y = angle;
   }
   if (enchantMode) glintUniforms.uTime.value = t * 4.0;
+  if (currentEntityAnimate && mobAnimEnabled) {
+    currentEntityAnimate(t * (Math.PI * 2));
+  }
   if (loader) loader.tickAnimations(1 / fps);
 }
 
@@ -788,6 +832,16 @@ btnItemDrop.addEventListener('click', () => {
   itemDropMode = !itemDropMode;
   btnItemDrop.classList.toggle('active', itemDropMode);
   applyItemDropPose(0);
+});
+
+const btnMobAnim = $('btnMobAnim');
+btnMobAnim.classList.toggle('active', mobAnimEnabled);
+btnMobAnim.addEventListener('click', () => {
+  mobAnimEnabled = !mobAnimEnabled;
+  btnMobAnim.classList.toggle('active', mobAnimEnabled);
+  if (!mobAnimEnabled && currentEntityAnimate) {
+    currentEntityAnimate(0); // reset to neutral pose when toggled off
+  }
 });
 
 const btnEnchant = $('btnEnchant');
