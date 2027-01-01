@@ -240,7 +240,7 @@ export const ENTITY_DEFS = [
       root.add(body, wingL, wingR);
       root.position.y = -0.35;
       return {
-        root, parts: { body, wingL, wingR, legs }, scale: 1.35,
+        root, parts: { root, body, wingL, wingR, legs }, scale: 1.35,
         animate: (p, t) => {
           const flap = Math.sin(t * 28) * 0.55;
           p.wingL.rotation.z = flap + 0.15;
@@ -276,7 +276,7 @@ export const ENTITY_DEFS = [
       root.add(head, body, armL, armR, wingL, wingR);
       root.position.y = -0.55;
       return {
-        root, parts: { head, body, armL, armR, wingL, wingR }, scale: 1.55,
+        root, parts: { root, head, body, armL, armR, wingL, wingR }, scale: 1.55,
         animate: (p, t) => {
           const flap = Math.sin(t * 16) * 0.65;
           p.wingL.rotation.y = 0.55 + flap;
